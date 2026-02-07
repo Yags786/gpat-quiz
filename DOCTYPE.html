@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GPAT Master - Secured</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        .hidden { display: none; }
+        .bg-gradient-custom { background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%); }
+        #denied-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; text-align: center; background: #f8fafc; color: #1e293b; }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans">
+
+    <div id="denied-screen" class="hidden">
+        <h1 class="text-4xl font-bold text-red-600 mb-4">403 - Access Denied</h1>
+        <p class="text-lg">This content is protected and can only be accessed via the official GPAT Master App.</p>
+    </div>
+
+    <div id="main-app-content" class="hidden">
+        <div id="home-screen" class="flex flex-col items-center justify-center min-h-screen text-center px-4 bg-gradient-custom text-white">
+            <h1 class="text-6xl font-black mb-2 drop-shadow-lg">GPAT Master</h1>
+            <p class="text-lg mb-8 opacity-90">Created by <a href="https://charotarnoavaj.in" target="_blank" class="underline font-bold">Yagneshkumar Suthar</a></p>
+            
+            <div class="bg-white text-gray-800 p-8 rounded-3xl shadow-2xl w-full max-w-md">
+                <h3 class="text-xl font-bold mb-6 text-blue-800 border-b pb-2">Enter Candidate Details</h3>
+                <div class="space-y-4">
+                    <input type="text" id="user-name" placeholder="Full Name" class="w-full p-4 border rounded-xl outline-none focus:ring-2 focus:ring-blue-500">
+                    <select id="user-role" class="w-full p-4 border rounded-xl outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="">Your Role?</option>
+                        <option value="Pharmacist">Pharmacist</option>
+                        <option value="B.Pharm Student">B.Pharm Student</option>
+                        <option value="M.Pharm Student">M.Pharm Student</option>
+                    </select>
+                    <input type="text" id="user-college" placeholder="College/University" class="w-full p-4 border rounded-xl outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <button onclick="checkAndStart()" class="mt-8 w-full bg-blue-600 text-white py-4 rounded-xl text-xl font-black hover:bg-blue-700 shadow-lg transition">
+                    Start Mock Test
+                </button>
+            </div>
+        </div>
+
+        <div id="quiz-screen" class="hidden max-w-4xl mx-auto py-10 px-4">
+            <div class="flex justify-between items-center mb-8 bg-white p-5 rounded-2xl shadow-md sticky top-0 z-50 border-b-4 border-blue-500">
+                <h2 class="text-xl font-black text-blue-800">GPAT PORTAL</h2>
+                <div id="loading-status" class="text-sm font-bold text-blue-600"></div>
+            </div>
+            <div id="loading-spinner" class="text-center py-20">
+                <div class="inline-block animate-spin rounded-full h-12 w-12 border-4 border-blue-600 border-t-transparent"></div>
+                <p class="mt-4 text-xl font-bold text-blue-800">Fetching Questions...</p>
+            </div>
+            <div id="question-container" class="space-y-6"></div>
+            <button id="submit-quiz-btn" onclick="showResults()" class="hidden mt-12 w-full bg-green-600 text-white py-6 rounded-2xl font-black text-3xl hover:bg-green-700 shadow-2xl transition-all active:scale-95">
+                SUBMIT TEST
+            </button>
+        </div>
+
+        <div id="result-screen" class="hidden max-w-5xl mx-auto py-10 px-4">
+            <div class="bg-white p-10 rounded-3xl shadow-2xl mb-10 text-center border-t-8 border-blue-600">
+                <h1 class="text-4xl font-black text-gray-800 mb-2">SCORECARD</h1>
+                <p id="score-display" class="text-8xl font-black text-blue-600 my-6"></p>
+                <div class="flex justify-center gap-4 mb-8">
+                    <button onclick="downloadPDF()" class="bg-purple-600 text-white px-8 py-4 rounded-xl font-bold shadow-lg hover:bg-purple-700">Download Official PDF 📄</button>
+                    <button onclick="location.reload()" class="bg-gray-800 text-white px-8 py-4 rounded-xl font-bold shadow-lg hover:bg-black">Try New Test 🔄</button>
+                </div>
+                <div id="review-container" class="text-left space-y-5"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- SECURITY CONFIGURATION ---
+        // Is key ko badal dena aur wahi key Kodular Header mein dalna
+        const SECRET_KEY = "Yagnesh_GPAT_2026_Secure"; 
+        
+        // Browser verification logic
+        window.onload = function() {
+            // Hum "User-Agent" ya specific header check kar sakte hain. 
+            // Note: JS direct headers read nahi kar sakta easily, 
+            // isliye hum 'navigator.userAgent' ka use karenge ya app se URL parameter mangenge.
+            
+            const urlParams = new URLSearchParams(window.location.search);
+            const appKey = urlParams.get('key');
+
+            if (appKey === SECRET_KEY) {
+                document.getElementById('main-app-content').classList.remove('hidden');
+            } else {
+                document.getElementById('denied-screen').classList.remove('hidden');
+            }
+        };
+
+        // --- ORIGINAL QUIZ LOGIC (UNTOUCHED) ---
+        const AIRTABLE_TOKEN = 'pat23HKQehXxVhZEs.259a79fac95265bc5e3db1f9fbdb747222041a56869884138d6dbc562b50cf2a'; 
+        const BASE_ID = 'appPLg41XrYUKUZiX';
+        const TABLE_NAME = 'Table 1';
+
+        let quizData = [];
+        let finalResultsForPDF = [];
+        let userData = {};
+
+        function checkAndStart() {
+            userData.name = document.getElementById('user-name').value;
+            userData.role = document.getElementById('user-role').value;
+            userData.college = document.getElementById('user-college').value;
+            if(!userData.name || !userData.role || !userData.college) return alert("Please fill all details!");
+            startQuiz();
+        }
+
+        async function startQuiz() {
+            document.getElementById('home-screen').classList.add('hidden');
+            document.getElementById('quiz-screen').classList.remove('hidden');
+            let allRecords = [];
+            let offset = '';
+            try {
+                do {
+                    const resp = await fetch(`https://api.airtable.com/v0/${BASE_ID}/${TABLE_NAME}?offset=${offset}`, {
+                        headers: { Authorization: `Bearer ${AIRTABLE_TOKEN}` }
+                    });
+                    const data = await resp.json();
+                    allRecords.push(...data.records.map(r => r.fields));
+                    offset = data.offset || '';
+                } while (offset);
+                quizData = allRecords.sort(() => Math.random() - 0.5).slice(0, 100);
+                displayQuestions();
+            } catch (e) { alert("Error!"); location.reload(); }
+        }
+
+        function displayQuestions() {
+            document.getElementById('loading-spinner').classList.add('hidden');
+            document.getElementById('submit-quiz-btn').classList.remove('hidden');
+            const container = document.getElementById('question-container');
+            quizData.forEach((q, i) => {
+                const div = document.createElement('div');
+                div.className = "bg-white p-8 rounded-2xl border shadow-sm";
+                div.innerHTML = `<p class="font-black text-xl mb-6">${i+1}. ${q.Question}</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        ${['A','B','C','D'].map(o => `
+                            <label class="border-2 p-4 rounded-xl cursor-pointer hover:bg-blue-50 flex items-center">
+                                <input type="radio" name="q${i}" value="${o}" data-text="${q['Option'+o]}" class="mr-4 w-5 h-5">
+                                <b>${o}.</b> <span class="ml-2">${q['Option'+o]}</span>
+                            </label>`).join('')}
+                    </div>`;
+                container.appendChild(div);
+            });
+        }
+
+        function showResults() {
+            let score = 0;
+            const reviewContainer = document.getElementById('review-container');
+            reviewContainer.innerHTML = '';
+            finalResultsForPDF = [];
+            quizData.forEach((q, i) => {
+                const selected = document.querySelector(`input[name="q${i}"]:checked`);
+                const selLtr = selected ? selected.value : "Skipped";
+                const selTxt = selected ? selected.getAttribute('data-text') : "Skipped";
+                const corTxt = q['Option' + q.CorrectAnswer] || q.CorrectAnswer;
+                const isCor = (selLtr === q.CorrectAnswer);
+                if(isCor) score += 4; else if(selLtr !== "Skipped") score -= 5;
+                finalResultsForPDF.push([i+1, q.Question, isCor ? selTxt : (selLtr === "Skipped" ? "Skipped" : `${selLtr}: ${selTxt}`), corTxt, isCor ? "CORRECT" : (selLtr === "Skipped" ? "SKIPPED" : "WRONG")]);
+                const resDiv = document.createElement('div');
+                resDiv.className = `p-6 rounded-2xl border-l-8 ${isCor ? 'bg-green-50 border-green-500' : (selLtr === "Skipped" ? 'bg-yellow-50 border-yellow-400' : 'bg-red-50 border-red-500')}`;
+                resDiv.innerHTML = `<p class="font-black text-xl mb-2">${i+1}. ${q.Question}</p><p class="font-bold text-lg">${isCor ? '✅ Correct: ' + corTxt : (selLtr === "Skipped" ? '⚠️ Skipped' : '❌ Your Answer: ' + selLtr + ': ' + selTxt)}</p>${!isCor ? `<p class="text-blue-900 font-black mt-2 text-lg">Correct Answer: ${corTxt}</p>` : ''}`;
+                reviewContainer.appendChild(resDiv);
+            });
+            document.getElementById('score-display').innerText = score;
+            document.getElementById('quiz-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+            window.scrollTo(0,0);
+        }
+
+        function downloadPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF('p', 'pt', 'a4');
+            doc.setFontSize(22); doc.setTextColor(30, 58, 138); doc.text("GPAT Master Official Scorecard", 40, 50);
+            doc.setFontSize(11); doc.setTextColor(100); doc.text(`Candidate: ${userData.name}`, 40, 80);
+            doc.text(`Role: ${userData.role} | Institution: ${userData.college}`, 40, 100);
+            doc.text(`Final Score: ${document.getElementById('score-display').innerText} | Date: ${new Date().toLocaleDateString()}`, 40, 120);
+            doc.autoTable({
+                head: [['#', 'Question', 'User Response', 'Correct Answer', 'Status']],
+                body: finalResultsForPDF, startY: 140, theme: 'striped',
+                headStyles: { fillColor: [30, 58, 138], fontSize: 10 },
+                styles: { fontSize: 8, cellPadding: 4 },
+                columnStyles: { 0: {cellWidth: 25}, 1: { cellWidth: 200 }, 2: { cellWidth: 100 }, 3: { cellWidth: 100 } }
+            });
+            doc.save(`${userData.name}_GPAT_Scorecard.pdf`);
+        }
+    </script>
+</body>
+</html>
